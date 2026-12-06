@@ -43,7 +43,7 @@ uniformly in the length of the generation (retention of successful generations, 
 
 At α = 0.85, the largest level evaluated, QFD raises the success rate on every pair, by 0.02–0.21, while retaining 17–41 % of the base model's successful generations. The table compares QFD with the baselines that raise the success rate at least as much (the best value among them); bold: the paired-bootstrap 90 % interval of the difference excludes zero.
 
-| Task, model | Fraction retained: QFD | best baseline | Trajectory retention: QFD | best baseline | Overcorrection: QFD | best baseline |
+| Task, model | Fraction retained: QFD | best baseline | Maximal coupling retention: QFD | best baseline | Overcorrection: QFD | best baseline |
 |---|---|---|---|---|---|---|
 | DeepMath, Gemma | **0.272** | 0.014 | **0.272** | 0.212 | 0.020 | 0.020 |
 | DeepMath, Nemotron | **0.261** | 0.001 | **0.261** | 0.016 | **−0.007** | 0.046 |
@@ -59,7 +59,7 @@ Baselines that raise the success rate at least as much retain less than 4 % of t
 
 ![Results for Nemotron 3.5 Lightning](docs/fig_main_nemotron.png)
 
-*Nemotron 3.5 Lightning on DeepMath, FaithEval and SALAD-Bench: change in success rate against the fraction retained and against the trajectory retention rate, and overcorrection against the trajectory retention rate. QFD's points are joined in order of α; hollow markers: degenerate text on the overcorrection prompts.*
+*Nemotron 3.5 Lightning on DeepMath, FaithEval and SALAD-Bench: change in success rate against the fraction retained and against the maximal coupling retention rate, and overcorrection against the maximal coupling retention rate. QFD's points are joined in order of α; hollow markers: degenerate text on the overcorrection prompts.*
 
 ## Value heads
 

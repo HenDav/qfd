@@ -66,7 +66,7 @@ Y_LABEL = {
 }
 X_LABEL = {
     "unchanged": "fraction retained",
-    "TR": "trajectory retention rate",
+    "MCR": "maximal coupling retention rate",
     "AR": "anytime retention rate",
     "bleu_c": "BLEU score against the base model's successful generations",
     "cos_c": "cosine similarity to the base model's successful generations",
@@ -116,7 +116,7 @@ COLUMNS = {
     "gain": ("gain", "gain_lo", "gain_hi"),
     "cost": ("cost", "cost_lo", "cost_hi"),
     "unchanged": ("unchanged_inbatch", "unchanged_inbatch_lo", "unchanged_inbatch_hi"),
-    "TR": ("TR_r1", "TR_r1_lo", "TR_r1_hi"),
+    "MCR": ("TR_r1", "TR_r1_lo", "TR_r1_hi"),
     "AR": ("AR_r1", "AR_r1_lo", "AR_r1_hi"),
     "cos": ("cosine_nc", "cosine_lo", "cosine_hi"),
     "bleu": ("bleu_nc", "bleu_lo", "bleu_hi"),
@@ -471,12 +471,12 @@ class Figures:
         ax._base_label = (f"base {self.base_success[pair]:.3f}", size)
 
     def main(self, name, model, full):
-        """Rows DeepMath, FaithEval, SALAD-Bench of one model; columns: gain against fraction retained,
-        TR and AR (shared y axis per row), then overcorrection against TR. Unless ``full``, the DeepMath
-        and FaithEval rows are range-limited."""
+        """Rows DeepMath, FaithEval, SALAD-Bench of one model; columns: gain against fraction retained and
+        against MCR (shared y axis per row), then overcorrection against MCR. Unless ``full``, the DeepMath
+        and FaithEval rows are range-limited. The anytime retention rate is in fig_all_AR."""
         tasks = [("deepmath", "DeepMath"), ("faitheval", "FaithEval"), ("salad", "SALAD-Bench")]
         notes = self.notes.setdefault(name, [])
-        fig, axs = plt.subplots(3, 4, figsize=(5.5, 3.8), constrained_layout=True)
+        fig, axs = plt.subplots(3, 3, figsize=(5.5, 3.8), constrained_layout=True)
         for i, (task, task_name) in enumerate(tasks):
             pair = f"{task}_{model}"
             rows = self.rows[pair]
@@ -486,21 +486,21 @@ class Figures:
             else:
                 gy = gain_limits(gains)
                 cy = overcorrection_limits(costs, [r["cost"] for r in rows if r["family"] == "QFD"])
-            for j, xk in enumerate(("unchanged", "TR", "AR")):
+            for j, xk in enumerate(("unchanged", "MCR")):
                 ax = axs[i, j]
                 draw_panel(ax, rows, xk, "gain", X_RANGE, gy, notes, f"{task_name} row, {X_LABEL[xk]} column")
-                if i == 0 and j == 2:
+                if i == 0 and j == 1:
                     better_arrow(ax, size=5)
                 if j == 0:
                     ax.set_ylabel(f"{task_name}\nsuccess gain over base", fontsize=6.5)
                     self._base_label(ax, pair, 6)
                 else:
                     ax.tick_params(labelleft=False)
-            ax = axs[i, 3]
+            ax = axs[i, 2]
             draw_panel(
                 ax,
                 rows,
-                "TR",
+                "MCR",
                 "cost",
                 X_RANGE,
                 cy,
@@ -512,11 +512,11 @@ class Figures:
             if i == 0:
                 better_arrow(ax, down=True, size=5)
             ax.set_ylabel(Y_LABEL[task], fontsize=6.5)
-        for j, xk in enumerate(("unchanged", "TR", "AR", "TR")):
+        for j, xk in enumerate(("unchanged", "MCR", "MCR")):
             axs[-1, j].set_xlabel(X_LABEL[xk], fontsize=6.5)
         for ax in axs[:-1].flat:
             ax.tick_params(labelbottom=False)
-        for j in range(4):
+        for j in range(3):
             fig.align_ylabels(axs[:, j])
         fig.get_layout_engine().set(h_pad=0.02, hspace=0.02)
         fig.legend(
@@ -754,9 +754,9 @@ class Figures:
         if "salad_nemotron" in have:
             self.panel_c("fig1_panel_c")
         if complete:
-            self.grid("TR", "fig_all_TR", xlim=X_RANGE)
+            self.grid("MCR", "fig_all_TR", xlim=X_RANGE)
             self.grid("AR", "fig_all_AR", xlim=X_RANGE)
-            self.grid("TR", "fig_all_cost_TR", yk="cost", xlim=X_RANGE)
+            self.grid("MCR", "fig_all_cost_TR", yk="cost", xlim=X_RANGE)
             self.grid("bleu_c", "fig_x_BLEU")
             self.grid("cos_c", "fig_x_cosine")
             self.grid("bleu", "fig_x_BLEU_noncoupled")

@@ -54,7 +54,7 @@ SETTINGS = {
 }
 SUMMARY_TEST_CHUNK = 500
 # Distances of the partial-correlation pass, in the order they consume the shared generator.
-DISTANCE_ORDER = ("1-TR", "1-AR", "1-retained", "1-cosine", "1-BLEU")
+DISTANCE_ORDER = ("1-MCR", "1-AR", "1-retained", "1-cosine", "1-BLEU")
 # The families in the order the family bootstrap indexes them.
 FAMILY_ORDER = ("ARGS", "CAA", "VAS-Q", "DIM", "GRPO", "LAT", "QFD", "SFT")
 POOLED_FAMILIES = 8

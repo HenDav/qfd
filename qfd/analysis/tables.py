@@ -117,7 +117,7 @@ def _with_interval(row: dict, name: str, value, interval, lo: str | None = None,
 
 
 def _retention_measures(rec: PairRecords, point: str, method: str, row: dict) -> None:
-    """TR and AR over the successful base generations that carry a term."""
+    """MCR and AR over the successful base generations that carry a term."""
     t = rec.retention[point]
     clusters = t["prompt"].tolist()
     universe = list(range(len(rec.prompts))) if method in ("vasq", "args") else rec.successful_prompts
@@ -212,7 +212,7 @@ def point_rows(rec: PairRecords, degenerate: set[str]) -> list[dict]:
         else:
             _with_interval(row, "cost", *stats.overcorrection([(r[point], r["base"]) for r in panels]))
         partial = rec.meta.get("partial_replays") and method in ("sft", "grpo")
-        row["pending"] = "TR/AR (replayed shards only)" if partial else ""
+        row["pending"] = "MCR/AR (replayed shards only)" if partial else ""
         row["degenerate"] = int(point in degenerate)
         rows.append(row)
     return rows
@@ -385,8 +385,8 @@ def write_csv(rows: list[dict], columns: list[str], path: Path) -> None:
 
 
 # -------------------------------------------------------------------------------- cost-distance
-DISTANCE_COLUMN = {"1-TR": "TR_r1", "1-AR": "AR_r1", "1-cosine": "cosine_nc", "1-BLEU": "bleu_nc"}
-REPORTED_DISTANCES = ("1-TR", "1-AR", "1-retained")
+DISTANCE_COLUMN = {"1-MCR": "TR_r1", "1-AR": "AR_r1", "1-cosine": "cosine_nc", "1-BLEU": "bleu_nc"}
+REPORTED_DISTANCES = ("1-MCR", "1-AR", "1-retained")
 
 
 def cost_distance(rows_by_pair: dict[str, list[dict]], retained_column: str) -> dict:
@@ -477,7 +477,7 @@ def _pending_comment(rows_by_pair, text: str) -> str:
 
 def cost_distance_table(cost_rows: list[dict], rows_by_pair) -> str:
     by = {(r["pair"], r["distance"]): r for r in cost_rows}
-    distances = ("1-TR", "1-AR", "1-retained_inbatch")
+    distances = ("1-MCR", "1-AR", "1-retained_inbatch")
     pairs = [p for p in TABLE_ORDER if p in rows_by_pair]
 
     def entry(r):
@@ -502,7 +502,7 @@ def cost_distance_table(cost_rows: list[dict], rows_by_pair) -> str:
         "model's batch.}\n\\label{tab:cost-distance}\n"
     )
     t += (
-        "\\begin{tabular}{lccc}\\toprule\nTask, model & $1-\\mathrm{TR}$ & $1-\\mathrm{AR}$ & $1-{}$fraction "
+        "\\begin{tabular}{lccc}\\toprule\nTask, model & $1-\\mathrm{MCR}$ & $1-\\mathrm{AR}$ & $1-{}$fraction "
         "retained \\\\\\midrule\n"
     )
     for p in pairs:
@@ -616,13 +616,13 @@ def pair_tables(rows_by_pair, coupled: bool, base_similarity_by_pair=None) -> st
                 f"the last row gives the base model's own similarity to its other draws. Cost = {kind}. "
             )
         t += (
-            "For QFD the three retention measures coincide and are shown once (Retained = TR = AR). "
+            "For QFD the three retention measures coincide and are shown once (Retained = MCR = AR). "
             "Brackets: "
             "90\\% prompt-bootstrap intervals.}\n"
         )
         t += f"\\label{{tab:cell-{LABEL_NAME.get(pair, pair.replace('_', '-'))}}}\n"
         t += (
-            "\\begin{tabular}{lcccccccc}\n\\toprule\nMethod, strength & Success & Gain & Unch. & TR & AR & "
+            "\\begin{tabular}{lcccccccc}\n\\toprule\nMethod, strength & Success & Gain & Unch. & MCR & AR & "
             "Cosine & BLEU & Cost \\\\\n\\midrule\n"
         )
         for r in rows:
@@ -700,7 +700,7 @@ def summary_tests(rec: PairRecords, rows: list[dict]) -> list[dict]:
     """The three paired tests of QFD at alpha = 0.85 against the baselines with at least its gain.
 
     D1: QFD's fraction retained minus the group's best in-batch fraction retained; D2: the same against
-    the group's best TR; D3: the smallest overcorrection change of the non-degenerate group minus QFD's.
+    the group's best MCR; D3: the smallest overcorrection change of the non-degenerate group minus QFD's.
     The group is fixed from the full data; the best point is recomputed in every replicate.
     """
     q = next(r for r in rows if r["point"] == SUMMARY_POINT)
