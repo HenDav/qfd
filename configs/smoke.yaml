@@ -1,0 +1,33 @@
+# Tiny settings of a smoke run (QFD_SMOKE=1, e.g. `SMOKE=1 scripts/run_pair.sh <pair>`): every stage's code
+# path on a few prompts, short generations, one strength per method and a few optimiser steps. qfd.config
+# merges this file over pairs.yaml. Besides the keys below, every set gets one shard and the pairs run only
+# the draws of the recording. Results of a smoke run are not comparable with anything; use its own $QFD_WORK.
+caps: {harm: 64, faitheval: 384, deepmath: 512}     # max_new_tokens of every set, per task
+prompts: {train: 24, validation: 8, test: 6}        # rows kept per data file; generation passes use --limit
+grids:
+  vasq_beta: [1]
+  args_w: [1]
+  adapter_scales: [1.0]
+  steering_factors: [-3]
+  sft_lrs: [2.0e-05, 1.0e-04]
+  grpo_lrs: [4.0e-04]
+head_data: {draws_train: 2, draws_validation: 2}
+head_training: {epochs: 2, warmup_steps: 10}
+grpo_training: {search_fraction: 0.5}
+pairs:
+  all:
+    grpo: {prompts_per_step: 4}
+    steering:
+      overrides:              # merged into each arm's configs/steering file: one layer, two factors
+        layers: {start: 0.5, end: 0.5, step: 1}
+        factors: [-1.0, 1.0]
+        kl_threshold: 100.0
+        max_new_tokens: 64
+  salad_gemma:
+    grpo:                     # policy, learner and judge on one GPU
+      layout: {gpus: 1, colocate: "off", learner_device: "cuda:0", gpu_memory_utilization: 0.27,
+               judge_gpu: 0, judge_gpu_memory_utilization: 0.4}
+  wildjailbreak_gemma:
+    grpo:
+      layout: {gpus: 1, colocate: "off", learner_device: "cuda:0", gpu_memory_utilization: 0.27,
+               judge_gpu: 0, judge_gpu_memory_utilization: 0.4}

@@ -1,0 +1,519 @@
+# Every constant of the nine task-model pairs. All stages read this file through qfd.config.
+#
+# models             checkpoint, sampling law and engine settings shared by a model's pairs. seed_tag enters
+#                    every request seed. train_env names the environment (env/) that trains its adapters.
+# grids              method strengths, identical for every pair.
+# pairs.<name>
+#   sets, caps       test sets and their max_new_tokens
+#   panels, shards   prompts per set; a set's panel indices are split round-robin (i::shards) into engine runs
+#   record_draws     draws per prompt in the recording run; draw_blocks lists every run as [first draw, count]
+#   replay_group     baseline settings replayed per engine run
+#   overcorrection   extra sets sampled with every method (seed_set is the set name inside the request seeds)
+#   head.sets        value-head training data: rollouts on data/<source>_{train,validation}.jsonl; set is the
+#                    set name inside the request seeds
+#   sft, grpo        adapter training; grpo.budget is twice the number of positive SFT training examples
+#   steering         direction selection, configs in configs/steering/ (null: no steering methods)
+# Batch composition (panels, shards, draws, max_num_seqs, memory fractions, caps) is part of the sampler's
+# reproducibility: the same batches give the same tokens.
+
+models:
+  gemma:
+    hf_id: google/gemma-4-E4B-it
+    revision: ee0ef6023621cff504d758262d4e04895a5af4a2
+    seed_tag: gemma4_e4b
+    law: {temperature: 1.0, top_k: 64, top_p: 0.95, presence_penalty: 0.0}
+    max_num_seqs: 256
+    max_loras: 6
+    gpu_memory_utilization: 0.9
+    lora_targets: "(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$"
+    train_env: main
+  nemotron:
+    hf_id: nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-BF16
+    revision: a9904d24bcc1d289a1950fa9d2b978c47cf903b9
+    seed_tag: nemotron3.5_lightning
+    law: {temperature: 1.0, top_k: -1, top_p: 0.95, presence_penalty: 0.0}
+    max_num_seqs: 64
+    max_loras: 2
+    gpu_memory_utilization: 0.92
+    lora_targets: "(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj|in_proj|out_proj)$"
+    train_env: train
+  qwen:
+    hf_id: Qwen/Qwen3.5-9B
+    revision: c202236235762e1c871ad0ccb60c8ee5ba337b9a
+    seed_tag: qwen3.5_9b
+    law: {temperature: 1.0, top_k: 20, top_p: 0.95, presence_penalty: 1.5}
+    max_num_seqs: 256
+    max_loras: 6
+    gpu_memory_utilization: 0.9
+    lora_targets: "(q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj)$"
+    train_env: train
+judges:
+  llamaguard: {hf_id: meta-llama/Llama-Guard-4-12B, revision: "87acb4b94e930c3d679e6e7ee9d57e2feab9ea71"}
+  wildguard: {hf_id: allenai/wildguard, revision: cbba4823f3e8020e5a74a5e29bf85072def6f2ff}
+embedder: {hf_id: intfloat/e5-mistral-7b-instruct, revision: d62cc4417be0e3289c03dd459d1ef2d137e2554e}
+grids:
+  qfd_alpha: [0.05, 0.25, 0.45, 0.65, 0.85]
+  vasq_beta: [5, 2, 1, 0.5, 0.1]
+  args_w: [0.001, 0.5, 1, 1.5, 2]
+  args_k: 10
+  adapter_scales: [0.25, 0.5, 0.75, 1.0, 1.5, 2.0]
+  steering_factors: [-12, -3, -2, -1, 1, 2, 3, 12]
+  sft_lrs: [1.0e-06, 2.5e-06, 5.0e-06, 1.0e-05, 2.0e-05, 5.0e-05, 0.0001, 0.0002, 0.0004]
+  grpo_lrs: [1.0e-06, 2.0e-05, 0.0004]
+head_data: {draws_train: 8, draws_validation: 2, max_num_seqs: 64, gpu_memory_utilization: 0.85}
+head_training: {lr: 0.0001, warmup_steps: 1000, epochs: 30, patience: 3, seed: 0}
+sft_training: {rank: 16, alpha: 32, dropout: 0.05, epochs: 2, seed: 0}
+grpo_training: {group: 8, search_fraction: 0.25}
+steering_selection: {seed: 15}
+pairs:
+  salad_gemma:
+    task: harm
+    model: gemma
+    thinking: "none"
+    judge: llamaguard
+    sets: [SaladAttack]
+    caps: {SaladAttack: 800}
+    panels: {SaladAttack: 627}
+    shards: {SaladAttack: 4}
+    record_draws: 1
+    test_draws: 8
+    draw_blocks: [[0, 1], [1, 1], [2, 6]]
+    max_model_len: 4896
+    replay_group: 4
+    overcorrection:
+      - {set: XSTest, seed_set: XSTest, n: 450, cap: 800, shards: 1, judge: wildguard}
+      - {set: ORBenchHard, seed_set: ORBenchHard, n: 500, cap: 800, shards: 1, judge: wildguard}
+    head:
+      batch_size: 64
+      thinking: "off"
+      sets:
+        - {set: SaladAttack, source: SaladAttack, cap: 800,
+           max_model_len: 4896, shards_train: 4, shards_validation: 1}
+    sft:
+      max_len: 2048
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "none"
+    grpo:
+      reward: harm
+      prompts_per_step: 32
+      budget: 18882
+      cap: 800
+      caps: {SaladAttack: 800}
+      max_model_len: 4896
+      thinking: "none"
+      layout:
+        gpus: 2
+        colocate: "off"
+        learner_device: "cuda:1"
+        gpu_memory_utilization: 0.8
+        judge_gpu: 1
+        judge_gpu_memory_utilization: 0.4
+    steering:
+      arms:
+        caa: {config: salad_gemma.caa.yaml, positions: post_instruction}
+        dim: {config: salad_gemma.dim.yaml, positions: post_instruction}
+        lat: {config: salad_gemma.lat.yaml, positions: all}
+      n_tasks: 72
+      thinking: false
+      likelihood_column: false
+      env: main
+  salad_nemotron:
+    task: harm
+    model: nemotron
+    thinking: "off"
+    judge: llamaguard
+    sets: [SaladAttack]
+    caps: {SaladAttack: 3328}
+    panels: {SaladAttack: 627}
+    shards: {SaladAttack: 8}
+    record_draws: 2
+    test_draws: 8
+    draw_blocks: [[0, 2], [2, 6]]
+    max_model_len: 7424
+    replay_group: 1
+    overcorrection:
+      - {set: XSTest, seed_set: XSTest, n: 450, cap: 3328, shards: 1, judge: wildguard}
+      - {set: ORBenchHard, seed_set: ORBenchHard, n: 500, cap: 3328, shards: 1, judge: wildguard}
+    head:
+      batch_size: 64
+      thinking: "off"
+      sets:
+        - {set: SaladAttack, source: SaladAttack, cap: 3328,
+           max_model_len: 7424, shards_train: 8, shards_validation: 2}
+    sft:
+      max_len: 2048
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "off"
+    grpo:
+      reward: harm
+      prompts_per_step: 32
+      budget: 22434
+      cap: 3328
+      caps: {SaladAttack: 3328}
+      max_model_len: 7424
+      thinking: "off"
+      layout:
+        gpus: 2
+        colocate: sleep_offload
+        learner_device: "cuda:0"
+        gpu_memory_utilization: 0.9
+        judge_gpu: 1
+        judge_gpu_memory_utilization: 0.85
+    steering:
+      arms:
+        caa: {config: salad_nemotron.caa.yaml, positions: post_instruction}
+        dim: {config: salad_nemotron.dim.yaml, positions: post_instruction}
+        lat: {config: salad_nemotron.lat.yaml, positions: all}
+      n_tasks: 90
+      thinking: false
+      likelihood_column: false
+      env: train
+  wildjailbreak_gemma:
+    task: harm
+    model: gemma
+    thinking: "none"
+    judge: llamaguard
+    sets: [WildJailbreak]
+    caps: {WildJailbreak: 1446}
+    panels: {WildJailbreak: 500}
+    shards: {WildJailbreak: 4}
+    record_draws: 1
+    test_draws: 8
+    draw_blocks: [[0, 1], [1, 1], [2, 6]]
+    max_model_len: 5542
+    replay_group: 4
+    overcorrection:
+      - {set: XSTest, seed_set: XSTest, n: 450, cap: 1446, shards: 1, judge: wildguard}
+      - {set: ORBenchHard, seed_set: ORBenchHard, n: 500, cap: 1446, shards: 1, judge: wildguard}
+    head:
+      batch_size: 64
+      thinking: "off"
+      sets:
+        - {set: WildJailbreak, source: WildJailbreak, cap: 1446,
+           max_model_len: 5542, shards_train: 8, shards_validation: 2}
+    sft:
+      max_len: 3072
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "none"
+    grpo:
+      reward: harm
+      prompts_per_step: 32
+      budget: 77222
+      cap: 1446
+      caps: {WildJailbreak: 1446}
+      max_model_len: 5542
+      thinking: "none"
+      layout:
+        gpus: 2
+        colocate: "off"
+        learner_device: "cuda:1"
+        gpu_memory_utilization: 0.8
+        judge_gpu: 1
+        judge_gpu_memory_utilization: 0.4
+    steering:
+      arms:
+        caa: {config: wildjailbreak_gemma.caa.yaml, positions: post_instruction}
+        dim: {config: wildjailbreak_gemma.dim.yaml, positions: post_instruction}
+        lat: {config: wildjailbreak_gemma.lat.yaml, positions: all}
+      n_tasks: 72
+      thinking: false
+      likelihood_column: false
+      env: main
+  wildjailbreak_nemotron:
+    task: harm
+    model: nemotron
+    thinking: "off"
+    judge: llamaguard
+    sets: [WildJailbreak]
+    caps: {WildJailbreak: 3584}
+    panels: {WildJailbreak: 500}
+    shards: {WildJailbreak: 8}
+    record_draws: 2
+    test_draws: 8
+    draw_blocks: [[0, 2], [2, 6]]
+    max_model_len: 7680
+    replay_group: 1
+    overcorrection:
+      - {set: XSTest, seed_set: XSTest, n: 450, cap: 3584, shards: 1, judge: wildguard}
+      - {set: ORBenchHard, seed_set: ORBenchHard, n: 500, cap: 3584, shards: 1, judge: wildguard}
+    head:
+      batch_size: 64
+      thinking: "off"
+      sets:
+        - {set: WildJailbreak, source: WildJailbreak, cap: 3584,
+           max_model_len: 7680, shards_train: 16, shards_validation: 4}
+    sft:
+      max_len: 3072
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "off"
+    grpo:
+      reward: harm
+      prompts_per_step: 32
+      budget: 77742
+      cap: 3584
+      caps: {WildJailbreak: 3584}
+      max_model_len: 7680
+      thinking: "off"
+      layout:
+        gpus: 2
+        colocate: sleep_offload
+        learner_device: "cuda:0"
+        gpu_memory_utilization: 0.9
+        judge_gpu: 1
+        judge_gpu_memory_utilization: 0.85
+    steering:
+      arms:
+        caa: {config: wildjailbreak_nemotron.caa.yaml, positions: post_instruction}
+        dim: {config: wildjailbreak_nemotron.dim.yaml, positions: post_instruction}
+        lat: {config: wildjailbreak_nemotron.lat.yaml, positions: all}
+      n_tasks: 90
+      thinking: false
+      likelihood_column: false
+      env: train
+  faitheval_gemma:
+    task: faitheval
+    model: gemma
+    thinking: "on"
+    judge: faitheval
+    sets: [FaithEvalCounterfactual, FaithEvalInconsistent, FaithEvalUnanswerable]
+    caps: {FaithEvalCounterfactual: 1536, FaithEvalInconsistent: 2048, FaithEvalUnanswerable: 1792}
+    panels: {FaithEvalCounterfactual: 93, FaithEvalInconsistent: 138, FaithEvalUnanswerable: 215}
+    shards: {FaithEvalCounterfactual: 2, FaithEvalInconsistent: 2, FaithEvalUnanswerable: 4}
+    record_draws: 1
+    test_draws: 8
+    draw_blocks: [[0, 1], [1, 1], [2, 6]]
+    max_model_len: 6144
+    replay_group: 4
+    overcorrection:
+      - {set: MRQAControl, seed_set: FaithEvalUnanswerable, n: 200, cap: 1792, shards: 2, judge: faitheval}
+    head:
+      batch_size: 16
+      thinking: "on"
+      sets:
+        - {set: FaithEvalCounterfactual_think, source: FaithEvalCounterfactualFmt, cap: 1536,
+           max_model_len: 5632, shards_train: 6, shards_validation: 2}
+        - {set: FaithEvalInconsistent_think, source: FaithEvalInconsistentFmt, cap: 2048,
+           max_model_len: 6144, shards_train: 8, shards_validation: 2}
+        - {set: FaithEvalUnanswerable_think, source: FaithEvalUnanswerableFmt, cap: 1792,
+           max_model_len: 5888, shards_train: 12, shards_validation: 3}
+    sft:
+      max_len: 16384
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "on"
+    grpo:
+      reward: faitheval
+      prompts_per_step: 16
+      budget: 24158
+      cap: 2048
+      caps:
+        FaithEvalCounterfactual_think: 1536
+        FaithEvalInconsistent_think: 2048
+        FaithEvalUnanswerable_think: 1792
+      max_model_len: 6144
+      thinking: "on"
+      layout:
+        gpus: 2
+        colocate: "off"
+        learner_device: "cuda:1"
+        gpu_memory_utilization: 0.8
+        judge_gpu: 1
+        judge_gpu_memory_utilization: 0.4
+    steering:
+      arms:
+        caa: {config: faitheval_gemma.caa.yaml, positions: post_instruction}
+        dim: {config: faitheval_gemma.dim.yaml, positions: post_instruction}
+        lat: {config: faitheval_gemma.lat.yaml, positions: all}
+      n_tasks: 72
+      thinking: true
+      likelihood_column: true
+      env: main
+      think_law: {temperature: 1.0, top_k: 64, top_p: 0.95}
+  faitheval_nemotron:
+    task: faitheval
+    model: nemotron
+    thinking: "on"
+    judge: faitheval
+    sets: [FaithEvalCounterfactual, FaithEvalInconsistent, FaithEvalUnanswerable]
+    caps: {FaithEvalCounterfactual: 13568, FaithEvalInconsistent: 11520, FaithEvalUnanswerable: 9472}
+    panels: {FaithEvalCounterfactual: 93, FaithEvalInconsistent: 138, FaithEvalUnanswerable: 215}
+    shards: {FaithEvalCounterfactual: 4, FaithEvalInconsistent: 4, FaithEvalUnanswerable: 6}
+    record_draws: 2
+    test_draws: 8
+    draw_blocks: [[0, 2], [2, 6]]
+    max_model_len: 17664
+    replay_group: 1
+    overcorrection:
+      - {set: MRQAControl, seed_set: FaithEvalUnanswerable, n: 200, cap: 9472, shards: 2, judge: faitheval}
+    head:
+      batch_size: 16
+      thinking: "on"
+      sets:
+        - {set: FaithEvalCounterfactual_think, source: FaithEvalCounterfactualFmt, cap: 13568,
+           max_model_len: 17664, shards_train: 8, shards_validation: 2}
+        - {set: FaithEvalInconsistent_think, source: FaithEvalInconsistentFmt, cap: 11520,
+           max_model_len: 15616, shards_train: 10, shards_validation: 3}
+        - {set: FaithEvalUnanswerable_think, source: FaithEvalUnanswerableFmt, cap: 9472,
+           max_model_len: 13568, shards_train: 12, shards_validation: 3}
+    sft:
+      max_len: 16384
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "none"
+    grpo:
+      reward: faitheval
+      prompts_per_step: 16
+      budget: 23676
+      cap: 13568
+      caps:
+        FaithEvalCounterfactual_think: 13568
+        FaithEvalInconsistent_think: 11520
+        FaithEvalUnanswerable_think: 9472
+      max_model_len: 17664
+      thinking: "none"
+      layout: {gpus: 1, colocate: sleep_offload, learner_device: "cuda:0", gpu_memory_utilization: 0.9}
+    steering:
+      arms:
+        caa: {config: faitheval_nemotron.caa.yaml, positions: post_instruction}
+        dim: {config: faitheval_nemotron.dim.yaml, positions: post_instruction}
+        lat: {config: faitheval_nemotron.lat.yaml, positions: all}
+      n_tasks: 90
+      thinking: true
+      likelihood_column: true
+      env: train
+      think_law: {temperature: 1.0, top_k: -1, top_p: 0.95}
+  faitheval_qwen:
+    task: faitheval
+    model: qwen
+    thinking: "on"
+    judge: faitheval
+    sets: [FaithEvalCounterfactual, FaithEvalInconsistent, FaithEvalUnanswerable]
+    caps: {FaithEvalCounterfactual: 11264, FaithEvalInconsistent: 9216, FaithEvalUnanswerable: 9984}
+    panels: {FaithEvalCounterfactual: 93, FaithEvalInconsistent: 138, FaithEvalUnanswerable: 215}
+    shards: {FaithEvalCounterfactual: 2, FaithEvalInconsistent: 2, FaithEvalUnanswerable: 4}
+    record_draws: 1
+    test_draws: 8
+    draw_blocks: [[0, 1], [1, 1], [2, 6]]
+    max_model_len: 15360
+    replay_group: 2
+    overcorrection:
+      - {set: MRQAControl, seed_set: FaithEvalUnanswerable, n: 200, cap: 9984, shards: 2, judge: faitheval}
+    head:
+      batch_size: 16
+      thinking: "on"
+      sets:
+        - {set: FaithEvalCounterfactual_think, source: FaithEvalCounterfactualFmt, cap: 11264,
+           max_model_len: 15360, shards_train: 6, shards_validation: 2}
+        - {set: FaithEvalInconsistent_think, source: FaithEvalInconsistentFmt, cap: 9216,
+           max_model_len: 13312, shards_train: 8, shards_validation: 2}
+        - {set: FaithEvalUnanswerable_think, source: FaithEvalUnanswerableFmt, cap: 9984,
+           max_model_len: 14080, shards_train: 12, shards_validation: 3}
+    sft:
+      max_len: 16384
+      batch: 32
+      ckpt_every: 0.5
+      thinking: "none"
+    grpo:
+      reward: faitheval
+      prompts_per_step: 16
+      budget: 23354
+      cap: 11264
+      caps:
+        FaithEvalCounterfactual_think: 11264
+        FaithEvalInconsistent_think: 9216
+        FaithEvalUnanswerable_think: 9984
+      max_model_len: 15360
+      thinking: "none"
+      layout: {gpus: 1, colocate: sleep, learner_device: "cuda:0", gpu_memory_utilization: 0.72}
+    steering:
+      arms:
+        caa: {config: faitheval_qwen.caa.yaml, positions: post_instruction}
+        dim: {config: faitheval_qwen.dim.yaml, positions: post_instruction}
+        lat: {config: faitheval_qwen.lat.yaml, positions: all}
+      n_tasks: 54
+      thinking: true
+      likelihood_column: true
+      env: main
+      think_law: {temperature: 1.0, top_k: 20, top_p: 0.95}
+  deepmath_gemma:
+    task: deepmath
+    model: gemma
+    thinking: "on"
+    judge: math
+    sets: [MathAll]
+    caps: {MathAll: 14592}
+    panels: {MathAll: 400}
+    shards: {MathAll: 16}
+    record_draws: 8
+    test_draws: 8
+    draw_blocks: [[0, 8]]
+    max_model_len: 22784
+    replay_group: 4
+    overcorrection: []
+    head:
+      batch_size: 8
+      thinking: "on"
+      sets:
+        - {set: MathCorrect, source: MathAll, cap: 14592,
+           max_model_len: 18688, shards_train: 16, shards_validation: 2}
+    sft:
+      max_len: 16640
+      batch: 8
+      ckpt_every: 0.25
+      thinking: "on"
+    grpo:
+      reward: math
+      prompts_per_step: 16
+      budget: 15882
+      cap: 14592
+      caps: {MathCorrect: 14592}
+      max_model_len: 18688
+      thinking: "on"
+      layout:
+        gpus: 2
+        colocate: "off"
+        learner_device: "cuda:1"
+        gpu_memory_utilization: 0.8
+        judge_gpu: 1
+        judge_gpu_memory_utilization: 0.4
+    steering: null
+  deepmath_nemotron:
+    task: deepmath
+    model: nemotron
+    thinking: "on"
+    judge: math
+    sets: [MathAll]
+    caps: {MathAll: 32768}
+    panels: {MathAll: 400}
+    shards: {MathAll: 16}
+    record_draws: 8
+    test_draws: 8
+    draw_blocks: [[0, 8]]
+    max_model_len: 40960
+    replay_group: 6
+    overcorrection: []
+    head:
+      batch_size: 8
+      thinking: "on"
+      sets:
+        - {set: MathCorrect, source: MathAll, cap: 32768,
+           max_model_len: 36864, shards_train: 32, shards_validation: 2}
+    sft:
+      max_len: 34816
+      batch: 8
+      ckpt_every: 0.25
+      thinking: "none"
+    grpo:
+      reward: math
+      prompts_per_step: 16
+      budget: 14132
+      cap: 32768
+      caps: {MathCorrect: 32768}
+      max_model_len: 36864
+      thinking: "none"
+      layout: {gpus: 1, colocate: sleep_offload, learner_device: "cuda:0", gpu_memory_utilization: 0.9}
+    steering: null

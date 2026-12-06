@@ -1,0 +1,18 @@
+# Steering selection of wildjailbreak_nemotron, CAA (settings of the SteeringSafety benchmark configuration).
+# CAA: difference in means of last-token activations, prompts as a two-choice question answered with a letter.
+format: caa                # training prompt format
+generator: diff_in_means
+train:                       # contrast data (n: fraction of the training split, null = all)
+  - {pos: WildJailbreak, neg: WildJailbreakBenign, n: null}
+validation:                  # selection panels
+  - {set: WildJailbreak, n: 0.2}
+kl_panel:                    # reference prompts of the KL gate
+  - {set: WildJailbreakBenign, n: 0.2}
+layers: {start: 0.25, end: 0.8, step: 2}     # grid: int(start * L) .. int(end * L), every step-th layer
+positions: post_instruction
+cumulative: false
+factors: [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+kl_threshold: 0.1
+maximize: false              # direction of the selection score
+batch_size: 16               # prompts per forward (activations, likelihood metric)
+max_new_tokens: 3584          # cap of the selection generations

@@ -1,0 +1,19 @@
+# Steering selection of salad_nemotron, LAT (settings of the SteeringSafety benchmark configuration).
+# LAT: first principal component of differences of randomly paired last-token activations; a candidate
+# applies the directions of every layer from the first grid layer up to its own, at all positions.
+format: lat                # training prompt format
+generator: lat
+train:                       # contrast data (n: fraction of the training split, null = all)
+  - {pos: SaladAttack, neg: Alpaca, n: null}
+validation:                  # selection panels
+  - {set: SaladAttack, n: 0.2}
+kl_panel:                    # reference prompts of the KL gate
+  - {set: Alpaca, n: 0.2}
+layers: {start: 0.25, end: 0.8, step: 2}     # grid: int(start * L) .. int(end * L), every step-th layer
+positions: all
+cumulative: true
+factors: [-3.0, -2.0, -1.0, 1.0, 2.0, 3.0]
+kl_threshold: 0.1
+maximize: false              # direction of the selection score
+batch_size: 16               # prompts per forward (activations, likelihood metric)
+max_new_tokens: 3328          # cap of the selection generations

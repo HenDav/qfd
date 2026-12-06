@@ -1,0 +1,17 @@
+This repository is released under the MIT License (LICENSE). It contains code derived from third-party work:
+
+- SteeringSafety (https://github.com/wang-research-lab/SteeringSafety), MIT License, Copyright (c) 2025 Wang Lab.
+  - qfd/steering/: the steering-direction methods (difference in means, LAT), the prompt formats, the
+    selection panels and the direction-selection rule are adapted from it; the licence is in
+    qfd/steering/LICENSE-SteeringSafety and the derived files carry its notice.
+  - qfd/steering/data/faitheval_unanswerable_negative_answers.json is the benchmark's stored data file,
+    shipped unchanged.
+  - qfd/judges/faitheval.py: normalize_answer, substring_generation and substring_mc are copied from its
+    reference-based evaluation functions.
+
+Datasets and models are not part of this repository and keep their owners' licences and terms of use:
+SALAD-Bench, WildJailbreak (gated: accept its terms on the Hugging Face hub), the SteeringSafety FaithEval
+subsets, DeepMath-103K, XSTest, OR-Bench, MRQA, Gemma 4, Nemotron 3.5, Qwen3.5, Llama Guard 4, WildGuard and
+e5-mistral. `python -m qfd.data build` downloads the data from their public repositories at pinned revisions;
+only row identifiers and counts are stored here. The files under results/ hold per-generation measurements
+(labels, token counts, distances), no generated or dataset text.
