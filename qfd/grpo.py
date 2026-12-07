@@ -229,8 +229,10 @@ def train(model_dir: str, train_files: list[str], val_files: list[str], out_dir:
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: (s + 1) / warm if s < warm else 1.0)
 
     from value_steer.qfd import patches
+
+    from .sampler.lora import lora_support
     patches.set_engine_env()
-    patches.lora_support()
+    lora_support()
     from vllm import LLM, SamplingParams
     from vllm.lora.request import LoRARequest
     kw = dict(model=model_dir, dtype="bfloat16", max_model_len=max_model_len, seed=seed,

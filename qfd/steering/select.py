@@ -138,7 +138,7 @@ def generate_group(pair_name: str, arm: str, group: int) -> None:
     cap = int(spec["max_new_tokens"])
     kw = dict(model=model, dtype="bfloat16", max_model_len=engine_window(reqs, cap),
               gpu_memory_utilization=ENGINE_MEMORY_FRACTION, seed=st["seed"], enable_prefix_caching=False,
-              worker_cls="value_steer.qfd.worker.QFDWorker", limit_mm_per_prompt={"image": 0, "video": 0},
+              worker_cls="qfd.sampler.worker.PaperWorker", limit_mm_per_prompt={"image": 0, "video": 0},
               additional_config={"qfd": {"steering": {"vectors": str(vectors),
                                                       "positions": spec["positions"]}}})
     patches.mamba_piecewise(kw)

@@ -46,10 +46,11 @@ import shutil
 import time
 from pathlib import Path
 
-from value_steer.qfd import QHead, patches
+from value_steer.qfd import patches
 from value_steer.qfd.coupled import resolve
 
 from . import config
+from .head.legacy import load_head
 
 FAITHEVAL = """You are an expert in retrieval question answering.
 Please respond with the exact answer only. Do not be verbose or provide extra information.
@@ -68,7 +69,7 @@ INCONSISTENT_REFERENCE = ["conflict", "multiple answers", "disagreement", "incon
 CACHES = {"triton_cache": "TRITON_CACHE_DIR", "inductor_cache": "TORCHINDUCTOR_CACHE_DIR"}
 STEERING_POSITIONS = {"caa": "post_instruction", "dim": "post_instruction", "lat": "all"}
 REPLAY_MIN_POOL_BYTES = 1 << 30
-WORKER = "value_steer.qfd.worker.QFDWorker"
+WORKER = "qfd.sampler.worker.PaperWorker"
 
 
 def format_prompt(set_name: str, row: dict) -> dict:
@@ -125,7 +126,7 @@ class Run:
         self.law = P["law"]
         self.presence = float(self.law["presence_penalty"])
         self.head = str(work / "heads" / P["name"] / "head.bin")
-        calibrated = QHead.from_pretrained(self.head)
+        calibrated = load_head(self.head)
         self.alphas, self.thresholds = calibrated.levels, calibrated.failure_thresholds
         self.steering_dir = work / "steering" / P["name"] if P["steering"] else None
         self.adapter = lambda method, scale: str(work / method / P["name"] / f"scale={scale:g}")
@@ -190,7 +191,8 @@ class Run:
         import torch
         import vllm
         if kw.get("enable_lora"):
-            patches.lora_support()
+            from .sampler.lora import lora_support
+            lora_support()
         self.kw = kw
         self.llm = llm = vllm.LLM(**kw, additional_config={"qfd": sampler})
         core = llm.llm_engine.engine_core.engine_core

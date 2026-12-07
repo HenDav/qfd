@@ -1,4 +1,5 @@
-"""CPU tests of the sampler's pure parts: the counter noise, the candidate warp and the per-step statistics.
+"""CPU tests of the sampler's pure parts: the counter noise, the candidate warp and the per-step statistics
+(value_steer.qfd's coupled sampler with the paper's baseline statistics, qfd.sampler.stats).
 
 The reference numbers (KEYS, UNIFORM_BITS, COLUMNS, RECORDS) are the values of the implementation that
 produced the paper's generations, on the same inputs."""
@@ -9,8 +10,10 @@ import pytest
 import torch
 
 from value_steer.qfd import coupled as C
-from value_steer.qfd.ops import (add_steering, candidate_count, candidate_warp, fill_steering_coef,
-                                 steering_layer_map)
+from value_steer.qfd.ops import candidate_count, candidate_warp
+
+from qfd.sampler.stats import PaperState, replay_step, reweight_stats
+from qfd.sampler.steering import add_steering, fill_steering_coef, steering_layer_map
 
 SEEDS = [0, 1, 5956668931626113155, (1 << 63) - 1]
 POSITIONS = [0, 7, 2062, 40959]
@@ -356,13 +359,14 @@ def _close(a, b):
 
 
 def _trunk():
-    st = C.CoupledState("cpu", THRESHOLDS, vasq_betas=BETAS, args_ws=WS, args_k=2)
+    st = PaperState("cpu", THRESHOLDS, vasq_betas=BETAS, args_ws=WS, args_k=2)
     slots = torch.tensor([st.slot("a"), st.slot("b")])
     columns = []
     for t in range(3):
         idx, keep, z, raw, s, g, pi = _step(t)
-        col = C.trunk_step(st, slots, torch.tensor(VALID[t]), torch.full((2,), t), idx, keep,
-                           z.masked_fill(~keep, float("inf")), raw, 1.0, s, g, z_all=z, pi_full=pi)
+        valid, gen = torch.tensor(VALID[t]), torch.full((2,), t)
+        col = C.trunk_step(st, slots, valid, gen, idx, keep, z.masked_fill(~keep, float("inf")), raw, 1.0, s, g)
+        reweight_stats(st, slots, valid, gen, idx, keep, z, raw, 1.0, s, col, pi, g)
         columns.append(col.tolist())
     return columns, st.dump()
 
@@ -371,6 +375,10 @@ def test_trunk_step_reference():
     columns, records = _trunk()
     assert columns == COLUMNS
     assert _close(records, RECORDS)
+    # the records' keys in the order of the paper's recordings
+    for rid in RECORDS:
+        assert list(records[rid]) == list(RECORDS[rid])
+        assert list(records[rid]["prev"]) == list(RECORDS[rid]["prev"])
 
 
 def test_trunk_step_by_hand():
@@ -415,7 +423,7 @@ def test_own_step_and_filter_fallback_count():
 
 
 def test_replay_step_null_setting_and_zero():
-    st = C.CoupledState("cpu", [], n_replay=2)
+    st = PaperState("cpu", [], n_replay=2)
     slots = torch.tensor([st.slot("r")])
     idx = torch.tensor([[1, 2, 3]])
     keep = torch.ones(1, 3, dtype=torch.bool)
@@ -427,7 +435,7 @@ def test_replay_step_null_setting_and_zero():
     y = int(idx[0, col[0]])
     law = lambda s: (idx, torch.log_softmax(s, dim=1), torch.tensor([False]), s)
     without_y = raw.masked_fill(idx == y, float("-inf"))            # a law that gives the base token no mass
-    C.replay_step(st, slots, valid, gen, idx, col, law(raw), [law(raw), law(without_y)], V=8, keys=keys)
+    replay_step(st, slots, valid, gen, idx, col, law(raw), [law(raw), law(without_y)], V=8, keys=keys)
     r = st.dump()["r"]
     assert r["replay_base_mis_gen"] == -1
     null, zero = r["replay"]

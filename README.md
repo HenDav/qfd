@@ -227,7 +227,7 @@ Models (pinned revisions in `configs/pairs.yaml`): `google/gemma-4-E4B-it`,
 
 ## QFD on your own model and task
 
-QFD itself lives in the [`value-steer`](https://github.com/HenDav/value-steering) library (`value_steer.qfd`, installed by `env/build.sh`); this repository adds the paper's tasks, baselines and analysis on top of it.
+QFD itself lives in the [`value-steer`](https://github.com/HenDav/value-steering) library (`value_steer.qfd`, installed by `env/build.sh`); this repository adds the paper's tasks, baselines and analysis on top of it. The baselines that run inside QFD's coupled sampler (VAS-Q, ARGS, the replay of LoRA adapters and activation addition, the steering hooks) are a subclass of the library's runner in `qfd/sampler/`.
 
 - With a published head: `QHead.from_pretrained("HenDav/qfd-q-<task>-<model>")`, then `make_engine` and `generate` (see the library's README).
 - Your own head: `value_steer.qfd.collect_features` samples the base model with vLLM and captures the hidden state of every sampled token, `train_q_head` trains the bilinear head on labelled generations, and `calibrate` sets the thresholds c(α) on validation generations. In this repository, `qfd/head/rollouts.py`, `label.py` and `train.py` run these steps for the paper's pairs, with the paper's judges in `qfd/judges/`.
@@ -240,7 +240,7 @@ QFD itself lives in the [`value-steer`](https://github.com/HenDav/value-steering
 configs/    pairs.yaml (every constant of the nine pairs), smoke.yaml, steering/ (selection settings)
 data/       split definitions and test panels (row ids and hashes; no dataset text)
 env/        build.sh and the two lock files
-qfd/        config, data, generate, head/, sft, grpo, steering/, judges/, metrics/, analysis/ (QFD itself: value_steer.qfd)
+qfd/        config, data, generate, sampler/, head/, sft, grpo, steering/, judges/, metrics/, analysis/ (QFD itself: value_steer.qfd)
 results/    the paper's per-generation records (Parquet) and throughput.csv
 scripts/    run_pair.sh, plan.py (the stage commands), smoke_data.py
 tests/      CPU unit tests: python -m pytest tests

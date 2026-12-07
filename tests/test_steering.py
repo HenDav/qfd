@@ -213,10 +213,7 @@ def test_layer_index_is_the_input_of_that_layer():
     assert torch.equal(seen[L - 1], x * 2 * 3)                # block L - 1 itself computes the base value
     by_output = (x * 2 * 3 + factor * d) * 4 * 5                # addition at the output of block L - 1
     assert torch.equal(steered, by_output)
-    try:
-        from value_steer.qfd.ops import steering_layer_map
-    except ImportError:
-        return
+    from qfd.sampler.steering import steering_layer_map
     assert steering_layer_map({L: d}, n_layers=4) == {L - 1: d}
 
 

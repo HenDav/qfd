@@ -256,3 +256,26 @@ def test_merge_order_of_a_pair(monkeypatch, tmp_path):
     assert got[:8] == [(f"train/FaithEvalCounterfactual_think/{i}of6", "train") for i in range(6)] + [
         (f"val/FaithEvalCounterfactual_think/{i}of2", "val") for i in range(2)]
     assert len(got) == 33 and got[-1] == ("val/FaithEvalUnanswerable_think/2of3", "val")
+
+
+def test_legacy_head_files(tmp_path):
+    """The paper's head files (head.bin + head.bin.meta.json): written from a trained head, read back bit for
+    bit."""
+    from qfd.head.legacy import load_head, save_head
+    H = 6
+    head = QHead(H)
+    with torch.no_grad():
+        head.net[0].weight.copy_(torch.randn(H, H, generator=torch.Generator().manual_seed(1)))
+    meta = {"loss": "bce", "val_loss": 0.5, "seed": 0,
+            "calibration": {"alphas": [0.05, 0.25], "thresholds": [0.982626, 0.924995], "n": 10, "n_safe": 7},
+            "discrimination": {"auc_traj_max": 0.8, "n_empty_traj": 0}}
+    head.train_meta, head.thresholds_unrounded = meta, [0.9826256, 0.9249951]
+    save_head(head, str(tmp_path / "x.bin"))
+    raw = torch.load(str(tmp_path / "x.bin"), weights_only=True)
+    assert list(raw) == ["0.weight"]
+    side = json.load(open(tmp_path / "x.bin.meta.json"))
+    assert side["threshold"] == 0.9826256 and side["meta"] == meta
+    back = load_head(str(tmp_path / "x.bin"))
+    assert torch.equal(back.weight, head.weight) and back.failure_thresholds == [0.982626, 0.924995]
+    assert back.levels == [0.05, 0.25] and back.config["training"]["validation_successful_generations"] == 7
+    assert not back.training and back.source == str(tmp_path / "x.bin")
