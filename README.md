@@ -11,7 +11,7 @@ Hen Davidov<sup>\*1,2</sup>, Bat-Sheva Einbinder<sup>\*3</sup>, Yarin Gal<sup>2<
 <sup>4</sup>Department of Computer Science, Technion—IIT<br>
 <sup>\*</sup>Equal contribution
 
-QFD tunes a trained language model toward a success criterion, such as safety, faithfulness to a given context or a correct final answer, without changing its weights. At each step it removes the candidate tokens whose probability of leading to a successful generation falls below a threshold, and samples from the rest in their original proportions. The method is implemented in the [`value-steer`](https://github.com/HenDav/value-steering) library; this repository reproduces the paper.
+QFD tunes a trained language model toward a success criterion, such as safety, faithfulness to a given context or a correct final answer, without changing its weights. At each step it removes the candidate tokens whose probability of leading to a successful generation falls below a threshold, and samples from the rest in their original proportions. The method is implemented in the [`value-steer`](https://github.com/HenDav/value-steer) library; this repository reproduces the paper.
 
 ![Overview of QFD](docs/fig_overview.png)
 
@@ -77,7 +77,7 @@ The nine trained value heads, with their calibrated thresholds for the five leve
 | DeepMath | Gemma 4 E4B | [`HenDav/qfd-q-deepmath-gemma-4-e4b`](https://huggingface.co/HenDav/qfd-q-deepmath-gemma-4-e4b) |
 | DeepMath | Nemotron 3.5 Lightning | [`HenDav/qfd-q-deepmath-nemotron-3.5-lightning`](https://huggingface.co/HenDav/qfd-q-deepmath-nemotron-3.5-lightning) |
 
-Load one with `value_steer.qfd.QHead.from_pretrained("HenDav/<repo>")` and generate with QFD through the [`value-steer`](https://github.com/HenDav/value-steering) library; see its README for a quick start.
+Load one with `value_steer.qfd.QHead.from_pretrained("HenDav/<repo>")` and generate with QFD through the [`value-steer`](https://github.com/HenDav/value-steer) library; see its README for a quick start.
 
 ## This repository
 
@@ -227,7 +227,7 @@ Models (pinned revisions in `configs/pairs.yaml`): `google/gemma-4-E4B-it`,
 
 ## QFD on your own model and task
 
-QFD itself lives in the [`value-steer`](https://github.com/HenDav/value-steering) library (`value_steer.qfd`, installed by `env/build.sh`); this repository adds the paper's tasks, baselines and analysis on top of it. The baselines that run inside QFD's coupled sampler (VAS-Q, ARGS, the replay of LoRA adapters and activation addition, the steering hooks) are a subclass of the library's runner in `qfd/sampler/`.
+QFD itself lives in the [`value-steer`](https://github.com/HenDav/value-steer) library (`value_steer.qfd`, installed by `env/build.sh`); this repository adds the paper's tasks, baselines and analysis on top of it. The baselines that run inside QFD's coupled sampler (VAS-Q, ARGS, the replay of LoRA adapters and activation addition, the steering hooks) are a subclass of the library's runner in `qfd/sampler/`.
 
 - With a published head: `QHead.from_pretrained("HenDav/qfd-q-<task>-<model>")`, then `make_engine` and `generate` (see the library's README).
 - Your own head: `value_steer.qfd.collect_features` samples the base model with vLLM and captures the hidden state of every sampled token, `train_q_head` trains the bilinear head on labelled generations, and `calibrate` sets the thresholds c(α) on validation generations. In this repository, `qfd/head/rollouts.py`, `label.py` and `train.py` run these steps for the paper's pairs, with the paper's judges in `qfd/judges/`.
