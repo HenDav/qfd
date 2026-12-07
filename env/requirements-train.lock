@@ -211,7 +211,7 @@ typing-inspection==0.4.2
 urllib3==2.7.0
 uvicorn==0.51.0
 uvloop==0.22.1
-value-steer @ git+https://github.com/HenDav/value-steering@0c7ba3d16b169a61cf7b4f3b9619107b6b14e385
+value-steer @ git+https://github.com/HenDav/value-steering@439ff734b50aaa1c92453c122d01c8c4fb7cfe50
 vllm==0.19.1
 watchfiles==1.2.0
 webencodings==0.6.1
