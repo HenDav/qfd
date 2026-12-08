@@ -37,7 +37,15 @@ SIZE = 4.6
 INK, MUTED, GRID, MERGED = "#1f1f1f", "#6b6b6b", "#e6e6e6", "#9a9a9a"
 EDGE_FILLED, EDGE_HOLLOW = 0.3, 0.9  # filled: thin dark edge; hollow: ring in the family colour
 DASH = (0, (3, 2))
-WIDTH = 6.75
+# Every figure is built at its placed width and included unscaled, so its text has the paper's sizes
+# as placed: 10 pt axis labels and titles, 9 pt legends and in-plot text, 8 pt tick labels (TeX points;
+# matplotlib uses big points).
+PT = 72 / 72.27
+FS_LABEL, FS_TEXT, FS_TICK = 10 * PT, 9 * PT, 8 * PT
+WIDTH = 397.48 / 72.27  # \textwidth, in inches
+HEIGHT_MAIN = 297.24 * (396.0 / 410.594) / 72
+HEIGHT_GRID = 7.0
+HEIGHT_THROUGHPUT = 482.412 * (396.0 / 521.512) / 72
 X_RANGE = (-0.03, 1.03)
 
 GRID_ORDER = [
@@ -95,13 +103,15 @@ METHOD_FAMILY = {
 }
 RC = {
     "font.family": "serif",
-    "font.serif": ["DejaVu Serif", "Times New Roman", "Times"],
-    "font.size": 7.5,
-    "axes.titlesize": 7.5,
-    "axes.labelsize": 7.5,
-    "xtick.labelsize": 6.5,
-    "ytick.labelsize": 6.5,
-    "legend.fontsize": 6.5,
+    "font.serif": ["Liberation Serif"],
+    "mathtext.fontset": "custom",
+    "mathtext.rm": "Liberation Serif",
+    "font.size": FS_TEXT,
+    "axes.titlesize": FS_LABEL,
+    "axes.labelsize": FS_LABEL,
+    "xtick.labelsize": FS_TICK,
+    "ytick.labelsize": FS_TICK,
+    "legend.fontsize": FS_TEXT,
     "legend.handlelength": 2.2,
     "axes.linewidth": 0.6,
     "xtick.major.width": 0.5,
@@ -123,6 +133,19 @@ COLUMNS = {
     "cos_c": ("cosine_coupled", "cosine_coupled_lo", "cosine_coupled_hi"),
     "bleu_c": ("bleu_coupled", "bleu_coupled_lo", "bleu_coupled_hi"),
 }
+
+
+def wrap2(text: str) -> str:
+    """The same words on two lines, broken after the word nearest the middle."""
+    w = text.split()
+    k = 1
+    if len(w) > 1:
+        k = min(range(1, len(w)), key=lambda k: abs(len(" ".join(w[:k])) - len(" ".join(w[k:]))))
+    return " ".join(w[:k]) + "\n" + " ".join(w[k:])
+
+
+def tick_style(ax):
+    ax.tick_params(labelsize=FS_TICK, pad=1.5, length=2.5)
 
 
 def title(pair: str) -> str:
@@ -314,7 +337,7 @@ def draw_panel(ax, rows, xk, yk, xlim, ylim, notes=None, where=None, bar_alpha=0
     ax._occupied = _occupied(rows, q, xk, yk, xlim, ylim, inside)
 
 
-def better_arrow(ax, down=False, size=6):
+def better_arrow(ax, down=False, size=FS_TEXT):
     """An arrow toward the better corner (up-right; overcorrection panels: down-right) in the free box
     closest to that corner."""
     pts = getattr(ax, "_occupied", [])
@@ -379,7 +402,7 @@ def _label_positions():
     """Candidate positions of the base label, in order of preference: under the line at the right end,
     under at the left end, above (right, left), slid along the line, then further from the line in
     steps of 2 pt. Each is (x in axes fraction, horizontal alignment, offset in points, vertical
-    alignment)."""
+    alignment). The last resorts are further from the line (up to 40 pt), then left-aligned."""
     opts = [
         (0.985, "right", -1.2, "top"),
         (0.015, "left", -1.2, "top"),
@@ -391,12 +414,19 @@ def _label_positions():
     for g in range(1, 13):
         opts += [(x, "right", -1.2 - 2 * g, "top") for x in np.arange(0.985, 0.1, -0.02)]
         opts += [(x, "right", 1.2 + 2 * g, "bottom") for x in np.arange(0.985, 0.1, -0.02)]
+    for g in range(13, 21):
+        opts += [(x, "right", -1.2 - 2 * g, "top") for x in np.arange(0.985, 0.1, -0.02)]
+        opts += [(x, "right", 1.2 + 2 * g, "bottom") for x in np.arange(0.985, 0.1, -0.02)]
+    for g in range(21):
+        opts += [(x, "left", -1.2 - 2 * g, "top") for x in np.arange(0.015, 0.9, 0.02)]
+        opts += [(x, "left", 1.2 + 2 * g, "bottom") for x in np.arange(0.015, 0.9, 0.02)]
     return opts
 
 
 def place_base_labels(fig):
     """Write "base <success rate>" at the dashed line of every panel that asked for it, at the first
-    candidate position whose text box holds nothing drawn and does not meet the arrow."""
+    candidate position whose text box lies inside the axes, holds nothing drawn and does not meet the
+    arrow."""
     if not any(hasattr(a, "_base_label") for a in fig.axes):
         return
     fig.canvas.draw()
@@ -442,6 +472,8 @@ def place_base_labels(fig):
                 and not any(bb.overlaps(b) for b in boxes)
                 and bb.y0 >= frame.y0 - 0.5
                 and bb.y1 <= frame.y1 + 0.5
+                and bb.x0 >= frame.x0 + 0.5
+                and bb.x1 <= frame.x1 - 0.5
             ):
                 break
             t.remove()
@@ -461,13 +493,14 @@ class Figures:
         self.notes: dict[str, list[str]] = {}
         plt.rcParams.update(RC)
 
-    def _save(self, fig, name, dpi=170, **pdf):
+    def _save(self, fig, name, dpi=200):
+        """At the figure's own size (no tight bounding box), so it is placed unscaled."""
         place_base_labels(fig)
-        fig.savefig(self.out / f"{name}.pdf", bbox_inches="tight", metadata={"CreationDate": None}, **pdf)
-        fig.savefig(self.out / f"{name}.png", dpi=dpi, bbox_inches="tight")
+        fig.savefig(self.out / f"{name}.pdf", metadata={"CreationDate": None})
+        fig.savefig(self.out / f"{name}.png", dpi=dpi)
         plt.close(fig)
 
-    def _base_label(self, ax, pair, size):
+    def _base_label(self, ax, pair, size=FS_TEXT):
         ax._base_label = (f"base {self.base_success[pair]:.3f}", size)
 
     def main(self, name, model, full):
@@ -476,7 +509,7 @@ class Figures:
         and FaithEval rows are range-limited. The anytime retention rate is in fig_all_AR."""
         tasks = [("deepmath", "DeepMath"), ("faitheval", "FaithEval"), ("salad", "SALAD-Bench")]
         notes = self.notes.setdefault(name, [])
-        fig, axs = plt.subplots(3, 3, figsize=(5.5, 3.8), constrained_layout=True)
+        fig, axs = plt.subplots(3, 3, figsize=(WIDTH, HEIGHT_MAIN), layout="constrained")
         for i, (task, task_name) in enumerate(tasks):
             pair = f"{task}_{model}"
             rows = self.rows[pair]
@@ -490,10 +523,10 @@ class Figures:
                 ax = axs[i, j]
                 draw_panel(ax, rows, xk, "gain", X_RANGE, gy, notes, f"{task_name} row, {X_LABEL[xk]} column")
                 if i == 0 and j == 1:
-                    better_arrow(ax, size=5)
+                    better_arrow(ax)
                 if j == 0:
-                    ax.set_ylabel(f"{task_name}\nsuccess gain over base", fontsize=6.5)
-                    self._base_label(ax, pair, 6)
+                    ax.set_ylabel(f"{task_name}\nsuccess gain\nover base", fontsize=FS_LABEL)
+                    self._base_label(ax, pair)
                 else:
                     ax.tick_params(labelleft=False)
             ax = axs[i, 2]
@@ -510,24 +543,27 @@ class Figures:
                 bar_width=0.4,
             )
             if i == 0:
-                better_arrow(ax, down=True, size=5)
-            ax.set_ylabel(Y_LABEL[task], fontsize=6.5)
+                better_arrow(ax, down=True)
+            ax.set_ylabel(wrap2(Y_LABEL[task]), fontsize=FS_LABEL)
         for j, xk in enumerate(("unchanged", "MCR", "MCR")):
-            axs[-1, j].set_xlabel(X_LABEL[xk], fontsize=6.5)
+            axs[-1, j].set_xlabel(X_LABEL[xk] if xk == "unchanged" else wrap2(X_LABEL[xk]), fontsize=FS_LABEL)
         for ax in axs[:-1].flat:
             ax.tick_params(labelbottom=False)
+        for ax in axs.flat:
+            tick_style(ax)
         for j in range(3):
             fig.align_ylabels(axs[:, j])
-        fig.get_layout_engine().set(h_pad=0.02, hspace=0.02)
+        fig.get_layout_engine().set(h_pad=0.03, w_pad=0.03, hspace=0.02, wspace=0.02)
         fig.legend(
             handles=legend_handles(),
-            loc="lower center",
-            ncol=10,
+            loc="outside lower center",
+            ncol=5,
             frameon=False,
-            bbox_to_anchor=(0.5, -0.05),
             handletextpad=0.25,
-            columnspacing=0.7,
-            fontsize=6,
+            columnspacing=0.9,
+            fontsize=FS_TEXT,
+            borderpad=0.1,
+            labelspacing=0.2,
         )
         if not notes:
             del self.notes[name]
@@ -535,10 +571,11 @@ class Figures:
 
     def grid(self, xk, name, yk="gain", xlim=None):
         """3 x 3 over the nine pairs, every point inside."""
-        fig, axs = plt.subplots(3, 3, figsize=(WIDTH, 6.3), constrained_layout=True)
+        fig, axs = plt.subplots(3, 3, figsize=(WIDTH, HEIGHT_GRID), layout="constrained")
         for ax, pair in zip(axs.flat, GRID_ORDER):
             rows = self.rows[pair]
             ax.set_title(title(pair), pad=3)
+            tick_style(ax)
             xl = xlim
             if xlim is None:
                 xs = [r[xk] for r in rows]
@@ -558,41 +595,133 @@ class Figures:
             if ax is axs[0, -1] and xk not in ("bleu", "cos"):
                 better_arrow(ax, down=cost)
             if yk == "gain":
-                self._base_label(ax, pair, 6.5)
+                self._base_label(ax, pair)
             if cost:
-                ax.set_ylabel(Y_LABEL[pair.split("_")[0]], fontsize=6.5)
+                ax.set_ylabel(Y_LABEL[pair.split("_")[0]], fontsize=FS_LABEL)
             elif ax in axs[:, 0]:
-                ax.set_ylabel("success gain over base", fontsize=6.5)
-        fig.supxlabel(X_LABEL[xk], fontsize=7.5)
+                ax.set_ylabel("success gain over base", fontsize=FS_LABEL)
+        fig.supxlabel(X_LABEL[xk], fontsize=FS_LABEL)
         for j in range(3):
             fig.align_ylabels(axs[:, j])
+        # above the panels, since the shared x label is below them
         fig.legend(
             handles=legend_handles(),
-            loc="lower center",
-            ncol=10,
+            loc="outside upper center",
+            ncol=5,
             frameon=False,
-            bbox_to_anchor=(0.5, -0.06),
             handletextpad=0.3,
             columnspacing=1.0,
+            fontsize=FS_TEXT,
         )
         self._save(fig, name)
 
-    def panel_c(self, name, pair="salad_nemotron"):
-        """One small panel: gain against fraction retained, every point inside, no legend."""
+    def panel_c(self, name, pair="salad_nemotron", width=108.0, height=130.0):
+        """Figure 1 (c): gain against fraction retained, every point inside, no legend (the figure draws it).
+        Built at its print size, ``width`` x ``height`` in big points, with the axes box placed in points:
+        10 pt axis labels, 9 pt tick labels and in-plot text."""
         rows = self.rows[pair]
-        fig, ax = plt.subplots(figsize=(1.62, 1.58), constrained_layout=True)
+        # the arrow's empty annotation takes the default size, which sets where its head lands
+        plt.rcParams["font.size"] = FS_LABEL
+        fig = plt.figure(figsize=(width / 72, height / 72))
+        left, bottom, right, top = 31.0, 28.5, 7.0, 2.0
+        ax = fig.add_axes(
+            [left / width, bottom / height, (width - left - right) / width, (height - bottom - top) / height]
+        )
         draw_panel(ax, rows, "unchanged", "gain", X_RANGE, full_limits([r["gain"] for r in rows]))
-        better_arrow(ax, size=5)
-        self._base_label(ax, pair, 5.5)
-        ax.set_xlabel(X_LABEL["unchanged"], fontsize=6.5)
-        ax.set_ylabel("success gain over base", fontsize=6.5)
-        ax.tick_params(labelsize=6)
-        self._save(fig, name, dpi=300, pad_inches=0.01)
+        ax.set_axisbelow(True)
+        ax.set_xticks([0, 0.5, 1.0])
+        ax.set_yticks([-0.2, 0.0, 0.2])
+        ax.set_xlabel(X_LABEL["unchanged"], fontsize=FS_LABEL, labelpad=2)
+        ax.set_ylabel("success gain over base", fontsize=FS_LABEL, labelpad=2)
+        ax.tick_params(labelsize=9 * PT, length=2.5, pad=2)
+        # the arrow toward the top-right corner, in the free box nearest to it
+        to_axes = ax.transData + ax.transAxes.inverted()
+        a = to_axes.transform(np.array(ax._occupied, float))
+        w, h, pad = 0.30, 0.30, 0.03
+
+        def free(x0, y0):
+            return not np.any(
+                (a[:, 0] > x0 - pad)
+                & (a[:, 0] < x0 + w + pad)
+                & (a[:, 1] > y0 - pad)
+                & (a[:, 1] < y0 + h + pad)
+            )
+
+        ys = [0.68 - 0.05 * k for k in range(14)]
+        xs = [0.68 - 0.06 * k for k in range(8)]
+        x0, y0 = next(((x, y) for y in ys for x in xs if free(x, y)), (0.68, 0.68))
+        arrow = ax.annotate(
+            "",
+            xy=(x0 + w - 0.02, y0 + h - 0.03),
+            xytext=(x0 + 0.03, y0 + 0.02),
+            xycoords="axes fraction",
+            zorder=6,
+            arrowprops={
+                "arrowstyle": "-|>,head_length=0.5,head_width=0.25",
+                "color": INK,
+                "lw": 0.9,
+                "shrinkA": 0,
+                "shrinkB": 0,
+            },
+        )
+        better = ax.text(
+            x0 + 0.08,
+            y0 + 0.20,
+            "better",
+            transform=ax.transAxes,
+            fontsize=9 * PT,
+            color=INK,
+            rotation=45,
+            ha="center",
+            va="center",
+            zorder=6,
+        )
+        # the base label under the dashed line, right-aligned, slid left until it is free of the points and
+        # the arrow; then above it; then further from it, 2 pt at a time
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        d = ax.transData.transform(np.array(ax._occupied, float))
+        radius = (max(MARKER_SIZE.values()) / 2 + 0.6) * fig.dpi / 72
+        taken = [better.get_window_extent(renderer), arrow.arrow_patch.get_window_extent(renderer)]
+        xs = np.arange(0.985, 0.1, -0.02)
+        opts = [(x, -1.2, "top") for x in xs] + [(x, 1.2, "bottom") for x in xs]
+        for g in range(1, 13):
+            opts += [(x, -1.2 - 2 * g, "top") for x in xs] + [(x, 1.2 + 2 * g, "bottom") for x in xs]
+        frame = ax.get_window_extent(renderer)
+        for x, dy, va in opts:
+            t = ax.annotate(
+                f"base {self.base_success[pair]:.3f}",
+                xy=(x, 0.0),
+                xycoords=("axes fraction", "data"),
+                xytext=(0, dy),
+                textcoords="offset points",
+                ha="right",
+                va=va,
+                fontsize=9 * PT,
+                color=MUTED,
+                zorder=5,
+                annotation_clip=False,
+            )
+            bb = t.get_window_extent(renderer)
+            hit = np.any(
+                (d[:, 0] > bb.x0 - radius)
+                & (d[:, 0] < bb.x1 + radius)
+                & (d[:, 1] > bb.y0 - radius)
+                & (d[:, 1] < bb.y1 + radius)
+            ) or any(bb.overlaps(b) for b in taken)
+            if not hit and bb.x0 >= frame.x0 and bb.y0 >= frame.y0 and bb.y1 <= frame.y1:
+                break
+            t.remove()
+        fig.savefig(self.out / f"{name}.pdf", metadata={"CreationDate": None})
+        fig.savefig(self.out / f"{name}.png", dpi=300)
+        plt.close(fig)
+        plt.rcParams["font.size"] = RC["font.size"]
 
     def grpo_affirm(self, name):
         """Share of Yes/True answers on the No/False problems against the adapter scale, SFT and GRPO."""
         pairs = [p for p in ("deepmath_gemma", "deepmath_nemotron") if p in self.deepmath]
-        fig, axs = plt.subplots(1, 2, figsize=(WIDTH, 2.4), constrained_layout=True, sharey=True)
+        # placed at 0.8 \textwidth
+        fig, axs = plt.subplots(1, 2, figsize=(0.8 * WIDTH, 3.0), layout="constrained", sharey=True)
         for ax, pair in zip(axs, pairs):
             m = self.deepmath[pair]
             b = m["base"]
@@ -618,15 +747,17 @@ class Figures:
                         bar_width=0.6,
                     )
             base_line(ax, b)
-            ax.text(-0.05, b, "base ", fontsize=5.5, va="center", ha="right", color=MUTED)
+            ax.text(-0.27, b, "base", fontsize=FS_TEXT, va="top", ha="left", color=MUTED)
             ax.set_xlim(-0.3, 2.1)
             ax.set_title(title(pair), pad=3)
-            ax.set_xlabel("adapter scale (0 = base model, 1 = as trained)")
+            ax.set_xlabel("adapter scale\n(0 = base model, 1 = as trained)")
+            tick_style(ax)
+            # 0.25 and 0.75 unlabelled: their labels would touch
             ax.set_xticks([0, 0.25, 0.5, 0.75, 1, 1.5, 2])
-            ax.set_xticklabels(["0", "0.25", "0.5", "0.75", "1", "1.5", "2"])
+            ax.set_xticklabels(["0", "", "0.5", "", "1", "1.5", "2"])
             ax.grid(True, color=GRID, lw=0.4, zorder=0)
         axs[0].set_ylabel(
-            "fraction of answers that are \"yes\" or \"true\"\non problems whose answer is negative"
+            "fraction of answers that are \"yes\"\nor \"true\" on problems whose\nanswer is negative"
         )
         handles = [
             Line2D(
@@ -643,13 +774,13 @@ class Figures:
             )
             for f in ("SFT", "GRPO")
         ]
-        axs[0].legend(handles=handles, frameon=False, loc="upper left")
+        axs[0].legend(handles=handles, frameon=False, loc="upper left", fontsize=FS_TEXT)
         self._save(fig, name)
 
     def throughput_grid(self, name):
         """Throughput relative to base per point, one column per method. Points beyond 3 interquartile
         ranges of their pair are left out; merged adapters (scale 1) are grey markers beside SFT / GRPO."""
-        fig, axs = plt.subplots(3, 3, figsize=(WIDTH, 6.3), constrained_layout=True)
+        fig, axs = plt.subplots(3, 3, figsize=(WIDTH, HEIGHT_THROUGHPUT), layout="constrained")
         t = self.throughput
         for ax, pair in zip(axs.flat, GRID_ORDER):
             sub = t[t["pair"] == pair]
@@ -706,11 +837,12 @@ class Figures:
             pad = 0.06 * (hi - lo or 0.05)
             ax.set_ylim(lo - pad, hi + pad)
             ax.set_xticks(range(len(FAMILIES)))
-            ax.set_xticklabels(FAMILIES, fontsize=5.4, rotation=45, ha="right", rotation_mode="anchor")
+            ax.set_xticklabels(FAMILIES, fontsize=FS_TICK, rotation=45, ha="right", rotation_mode="anchor")
+            tick_style(ax)
             ax.set_xlim(-0.6, len(FAMILIES) - 0.4)
             ax.grid(True, axis="y", color=GRID, lw=0.4, zorder=0)
             if ax in axs[:, 0]:
-                ax.set_ylabel("throughput relative to the base model", fontsize=6.5)
+                ax.set_ylabel("throughput relative\nto the base model", fontsize=FS_LABEL)
         for j in range(3):
             fig.align_ylabels(axs[:, j])
         handles = legend_handles()
@@ -731,13 +863,12 @@ class Figures:
         ]
         fig.legend(
             handles=handles,
-            loc="lower center",
-            ncol=11,
+            loc="outside lower center",
+            ncol=4,
             frameon=False,
-            bbox_to_anchor=(0.5, -0.045),
             handletextpad=0.3,
             columnspacing=0.9,
-            fontsize=6,
+            fontsize=FS_TEXT,
         )
         self._save(fig, name)
 

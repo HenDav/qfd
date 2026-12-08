@@ -593,7 +593,7 @@ def pair_tables(rows_by_pair, coupled: bool, base_similarity_by_pair=None) -> st
         base = rows[0]["success"] - rows[0]["gain"]
         if any(r["inbatch_final"] == "false" for r in rows):
             t += (
-                f"% {label(pair)}: in-batch fraction pending for the baselines; Unch. still holds the "
+                f"% {label(pair)}: in-batch fraction pending for the baselines; Ret. still holds the "
                 "sampled-run fraction\n"
             )
         name = CAPTION_NAME.get(pair, label(pair, " $\\times$ "))
@@ -622,7 +622,7 @@ def pair_tables(rows_by_pair, coupled: bool, base_similarity_by_pair=None) -> st
         )
         t += f"\\label{{tab:cell-{LABEL_NAME.get(pair, pair.replace('_', '-'))}}}\n"
         t += (
-            "\\begin{tabular}{lcccccccc}\n\\toprule\nMethod, strength & Success & Gain & Unch. & MCR & AR & "
+            "\\begin{tabular}{lcccccccc}\n\\toprule\nMethod, strength & Success & Gain & Ret. & MCR & AR & "
             "Cosine & BLEU & Cost \\\\\n\\midrule\n"
         )
         for r in rows:
