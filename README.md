@@ -11,6 +11,8 @@ Hen Davidov<sup>\*1,2</sup>, Bat-Sheva Einbinder<sup>\*3</sup>, Yarin Gal<sup>2<
 <sup>4</sup>Department of Computer Science, Technion—IIT<br>
 <sup>\*</sup>Equal contribution
 
+[Paper (arXiv:2612.11172)](https://arxiv.org/abs/2612.11172) · [Blog post](https://hendavidov.com/qfd/) · [Hugging Face paper page](https://huggingface.co/papers/2612.11172) · [Value heads (collection)](https://huggingface.co/collections/HenDav/q-filtered-decoding-6b18ebee534dc1f227ce0ef6)
+
 Q-Filtered Decoding (QFD) raises a language model's success rate on a criterion such as safety while controlling how often it changes the responses that would have succeeded. At each step, it removes the candidate tokens whose probability of leading to a successful response falls below a threshold, and samples from the rest in their original proportions. The model's weights stay frozen.
 
 This repository reproduces the paper. QFD itself is implemented in the [`value-steer`](https://github.com/HenDav/value-steer) library, which is what you need to apply QFD to your own model.
@@ -226,9 +228,13 @@ tests/      CPU unit tests: python -m pytest tests
 
 ```bibtex
 @misc{davidov2026qfd,
-  title  = {Q-Filtered Decoding: Tuning {LLMs} While Retaining Their Strengths},
-  author = {Davidov, Hen and Einbinder, Bat-Sheva and Gal, Yarin and Romano, Yaniv and Teh, Yee Whye and Rebeschini, Patrick},
-  year   = {2026}
+  title         = {Q-Filtered Decoding: Tuning {LLMs} While Retaining Their Strengths},
+  author        = {Davidov, Hen and Einbinder, Bat-Sheva and Gal, Yarin and Romano, Yaniv and Teh, Yee Whye and Rebeschini, Patrick},
+  year          = {2026},
+  eprint        = {2612.11172},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LG},
+  url           = {https://arxiv.org/abs/2612.11172}
 }
 ```
 
