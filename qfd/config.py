@@ -172,7 +172,7 @@ def seed_of(tag: str, set_name: str, index: int, draw: int) -> int:
     """Request seed of one generation: the first 8 bytes of sha256("tag|set|index|draw"), 63 bits.
 
     Base and every method use the same seed for the same (prompt, draw), which is what couples them.
-    Test panels use the model's ``seed_tag``; value-head rollouts use ``f"{seed_tag}|{split}"`` with split
+    Test panels use the model's ``seed_tag``; Q-head rollouts use ``f"{seed_tag}|{split}"`` with split
     "train" or "val"; steering selection uses ``f"{seed_tag}|steersel"``.
     """
     digest = hashlib.sha256(f"{tag}|{set_name}|{index}|{draw}".encode()).digest()

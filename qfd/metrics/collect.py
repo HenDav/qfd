@@ -110,7 +110,7 @@ def collect_retention(pair: dict, base: dict) -> list[dict]:
 
 
 def thresholds(pair: dict) -> dict:
-    """{alpha: c(alpha)} from the value head's calibration."""
+    """{alpha: c(alpha)} from the Q head's calibration."""
     meta = json.loads((config.work_dir() / "heads" / pair["name"] / "head.bin.meta.json").read_text())
     cal = meta.get("meta", meta)["calibration"]
     return {f"{float(a):g}": float(c) for a, c in zip(cal["alphas"], cal["thresholds"])}

@@ -1,6 +1,6 @@
 """SFT baseline: LoRA fine-tuning of the base model on its own successful generations.
 
-The training data are the head-data rollouts (the generations the value head is trained on) that the
+The training data are the head-data rollouts (the generations the Q head is trained on) that the
 pair's success rule accepted. One adapter is trained per learning rate of the grid; inside a run the
 checkpoint with the lowest validation loss is kept, and across the grid the rate with the lowest such
 loss is selected. The selected adapter is exported once per test scale.

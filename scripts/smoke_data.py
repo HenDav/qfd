@@ -2,7 +2,7 @@
 
     QFD_SMOKE=1 python scripts/smoke_data.py <pair>
 
-Rewrites $QFD_WORK/data/<file>_{train,validation}.jsonl of the pair's value-head sets (and, for the harm
+Rewrites $QFD_WORK/data/<file>_{train,validation}.jsonl of the pair's Q-head sets (and, for the harm
 pairs, of their test set's training files, which the steering directions read) with their first
 configs/smoke.yaml `prompts` rows. Test files are kept whole: generation passes take their first prompts
 with --limit. Refuses to run outside a smoke run, so that full-size data is never cut.

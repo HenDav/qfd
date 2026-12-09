@@ -1,6 +1,6 @@
 # Q-Filtered Decoding (QFD)
 
-Code, per-generation results and value heads for
+Code, per-generation results and Q heads for
 
 **Q-Filtered Decoding: Tuning LLMs While Retaining Their Strengths**
 Hen Davidov<sup>\*1,2</sup>, Bat-Sheva Einbinder<sup>\*3</sup>, Yarin Gal<sup>2</sup>, Yaniv Romano<sup>3,4</sup>, Yee Whye Teh<sup>1</sup>, Patrick Rebeschini<sup>1</sup>
@@ -11,7 +11,7 @@ Hen Davidov<sup>\*1,2</sup>, Bat-Sheva Einbinder<sup>\*3</sup>, Yarin Gal<sup>2<
 <sup>4</sup>Department of Computer Science, Technion—IIT<br>
 <sup>\*</sup>Equal contribution
 
-[Paper (arXiv:2612.11172)](https://arxiv.org/abs/2612.11172) · [Blog post](https://hendavidov.com/qfd/) · [Hugging Face paper page](https://huggingface.co/papers/2612.11172) · [Value heads (collection)](https://huggingface.co/collections/HenDav/q-filtered-decoding-6b18ebee534dc1f227ce0ef6)
+[Paper (arXiv:2612.11172)](https://arxiv.org/abs/2612.11172) · [Blog post](https://hendavidov.com/qfd/) · [Hugging Face paper page](https://huggingface.co/papers/2612.11172) · [Q heads (collection)](https://huggingface.co/collections/HenDav/q-filtered-decoding-6b18ebee534dc1f227ce0ef6)
 
 Q-Filtered Decoding (QFD) raises a language model's success rate on a criterion such as safety while controlling how often it changes the responses that would have succeeded. At each step, it removes the candidate tokens whose probability of leading to a successful response falls below a threshold, and samples from the rest in their original proportions. The model's weights stay frozen.
 
@@ -79,7 +79,7 @@ Fraction retained is computed over the base model's successful generations. MCR 
 
 QFD lives in the [`value-steer`](https://github.com/HenDav/value-steer) library (`value_steer.qfd`). This repository adds the paper's tasks, baselines and analysis on top of it.
 
-**With a published value head.** The nine trained heads, with their calibrated thresholds for the five levels, are on the Hugging Face hub. Load one with `value_steer.qfd.QHead.from_pretrained("HenDav/<repo>")`, then generate with `make_engine` and `generate`, as the library's README shows.
+**With a published Q head.** The nine trained heads, with their calibrated thresholds for the five levels, are on the Hugging Face hub. Load one with `value_steer.qfd.QHead.from_pretrained("HenDav/<repo>")`, then generate with `make_engine` and `generate`, as the library's README shows.
 
 | Task | Model | Hub repository |
 |---|---|---|
@@ -93,7 +93,7 @@ QFD lives in the [`value-steer`](https://github.com/HenDav/value-steer) library 
 | DeepMath | Gemma 4 E4B | [`HenDav/qfd-q-deepmath-gemma-4-e4b`](https://huggingface.co/HenDav/qfd-q-deepmath-gemma-4-e4b) |
 | DeepMath | Nemotron 3.5 Lightning | [`HenDav/qfd-q-deepmath-nemotron-3.5-lightning`](https://huggingface.co/HenDav/qfd-q-deepmath-nemotron-3.5-lightning) |
 
-**With your own value head.** Training a head takes three steps in the library:
+**With your own Q head.** Training a head takes three steps in the library:
 1. `value_steer.qfd.collect_features` samples the base model with vLLM and captures the hidden state of every sampled token.
 2. `train_q_head` trains the head on labelled generations.
 3. `calibrate` sets the thresholds c(α) on validation generations.
@@ -104,7 +104,7 @@ In this repository, `qfd/head/rollouts.py`, `label.py` and `train.py` run these 
 
 ## Reproduce the paper
 
-The repository covers the paper's nine pairs, QFD at α ∈ {0.05, 0.25, 0.45, 0.65, 0.85} and the seven baselines, from data and value-head training to every table and figure.
+The repository covers the paper's nine pairs, QFD at α ∈ {0.05, 0.25, 0.45, 0.65, 0.85} and the seven baselines, from data and Q-head training to every table and figure.
 
 | Pair | Task | Model |
 |---|---|---|
@@ -160,7 +160,7 @@ Set `PY_MAIN` and `PY_TRAIN` to the two environments' `python` (default: `python
 |---|---|---|
 | `data` | prompt files and test panels | - |
 | `head_data` | base-model rollouts with captured hidden states, labelled by the pair's judge (train and validation) | data |
-| `head` | value-head training and calibration of the thresholds c(α) | head_data |
+| `head` | Q-head training and calibration of the thresholds c(α) | head_data |
 | `sft` | export of the successful rollouts, one LoRA run per learning rate, selection, adapters at six scales | head_data |
 | `grpo` | three-rate search on a quarter of the budget, the full run of the best rate, adapters | sft (export) |
 | `steering` | CAA / DIM / LAT candidate directions, selection generations, choice of layer and factor | data |
@@ -209,7 +209,7 @@ The models, with pinned revisions in `configs/pairs.yaml`, are `google/gemma-4-E
 
 - **Tables and figures from `results/`** are exact: every number, and the PNGs pixel for pixel, with the library versions above.
 - **Generation is bit-reproducible on the same GPU type, with the same batches and software.** The sampler draws every token from counter-based noise seeded per (prompt, draw), so a method shares its noise with the base model. Where QFD keeps the base model's token, its generation is therefore identical to the base model's, token for token. A recording and its replays run the same engine: prefix caching off, piecewise CUDA graphs, deterministic Inductor, and tuning caches copied from the recording. A replay refuses to finish unless it reproduces every recorded token. The shards, draw blocks and engine settings in `configs/pairs.yaml` fix the batches, so keep them.
-- **Across GPU types, the numerics differ**, in bf16 kernels and in Llama Guard's verdicts on borderline cases. The paper's value-head data were generated on A100s and its recordings on several GPU types, so a rerun on other hardware gives other tokens. It matches the paper within its confidence intervals, not to the last digit.
+- **Across GPU types, the numerics differ**, in bf16 kernels and in Llama Guard's verdicts on borderline cases. The paper's Q-head data were generated on A100s and its recordings on several GPU types, so a rerun on other hardware gives other tokens. It matches the paper within its confidence intervals, not to the last digit.
 - **Training is not deterministic**, even on one GPU, because SFT and GRPO use non-deterministic backward kernels. LAT directions also vary in their last digits between processes, which can change a selection decided by a tie.
 
 ## Layout

@@ -9,7 +9,7 @@
 #   record_draws     draws per prompt in the recording run; draw_blocks lists every run as [first draw, count]
 #   replay_group     baseline settings replayed per engine run
 #   overcorrection   extra sets sampled with every method (seed_set is the set name inside the request seeds)
-#   head.sets        value-head training data: rollouts on data/<source>_{train,validation}.jsonl; set is the
+#   head.sets        Q-head training data: rollouts on data/<source>_{train,validation}.jsonl; set is the
 #                    set name inside the request seeds
 #   sft, grpo        adapter training; grpo.budget is twice the number of positive SFT training examples
 #   steering         direction selection, configs in configs/steering/ (null: no steering methods)

@@ -1,4 +1,4 @@
-"""Value head: cache format, merge, label alignment, loss, calibration (the shared parts are value_steer.qfd's).
+"""Q head: cache format, merge, label alignment, loss, calibration (the shared parts are value_steer.qfd's).
 CPU, seconds."""
 import json
 import math

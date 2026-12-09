@@ -1,4 +1,4 @@
-"""Train and calibrate the value head of a pair.
+"""Train and calibrate the Q head of a pair.
 
 The trainer and the calibration are value_steer.qfd's (`train_q_head`): a matrix M [H, H], initialised at
 zero, scored through the model's frozen output embedding, trained with binary cross-entropy of every sampled

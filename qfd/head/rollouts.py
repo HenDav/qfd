@@ -1,4 +1,4 @@
-"""Rollouts of the base model with the hidden states the value head trains on.
+"""Rollouts of the base model with the hidden states the Q head trains on.
 
 One run = one shard of one (pair, split, set): every prompt of the shard is sampled `draws` times under the
 pair's sampling law by vLLM's own sampler, and the runner captures, per sampled token, the post-final-norm

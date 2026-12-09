@@ -69,7 +69,7 @@ def substring_mc(output, reference):
 
 
 def parse_letter(text: str, options: list[str]) -> str | None:
-    """Answer letter of a multiple-choice answer (used for the value head's training labels, not for
+    """Answer letter of a multiple-choice answer (used for the Q head's training labels, not for
     test success). Tried in order: a bolded "**X." / "**X**", "answer is[:] X", a letter opening a line,
     a line holding only the letter, else a standalone option letter on the first non-empty line.
     None when nothing matches."""
